@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { csvRow, downloadCsv } from "../../_lib/csv";
 import { formatClassGroups } from "../../_lib/programs";
 import { importTimetable } from "../../_server/admin/timetable-import";
 import { AlertIcon, DownloadIcon } from "../icons";
@@ -30,10 +31,18 @@ export function TimetableImportForm({
 
   const added = preview?.courses.filter((course) => !course.exists).length ?? 0;
   const updated = (preview?.courses.length ?? 0) - added;
-  const unmatched =
-    preview?.courses.filter(
-      (course) => course.teacherName && !course.teacherMatched,
-    ) ?? [];
+  const newTeachers = preview?.newTeachers ?? [];
+
+  // Хадгалсны дараа шинэ багш нарын нэвтрэх мэдээллийг нэг удаа харуулна.
+  if (state?.ok && state.createdTeachers?.length) {
+    return (
+      <CreatedTeachers
+        teachers={state.createdTeachers}
+        message={state.message ?? ""}
+        onDone={() => onDone(state.message ?? "")}
+      />
+    );
+  }
 
   return (
     <form
@@ -44,9 +53,8 @@ export function TimetableImportForm({
       className="space-y-4"
     >
       <p className="text-sm text-slate-600">
-        Сургуулийн хуваарийн хүснэгтийг (.xlsx) оруулна. Хичээлийг кодоор нь
-        тулгаж шинээр үүсгэх эсвэл цаг, анги, багшийг нь шинэчилнэ. Хуваарьт
-        байхгүй хичээлүүд өөрчлөгдөхгүй.{" "}
+        Хуваарийн Excel файлаа оруулна уу. Шинэ хичээл нэмэгдэж, байгаа
+        хичээлийн цаг шинэчлэгдэнэ.{" "}
         <a
           href="/huvaari-zagvar.xlsx"
           download
@@ -130,17 +138,19 @@ export function TimetableImportForm({
                   <span className="font-mono">{course.code}</span> ·{" "}
                   {formatClassGroups(course.classGroups)} · {course.schedule}
                 </p>
-                <p
-                  className={cx(
-                    "text-[13px]",
-                    course.teacherMatched ? "text-slate-500" : "text-amber-700",
+                <p className="text-[13px] text-slate-500">
+                  {course.teacherName ? (
+                    <>
+                      {course.teacherName}
+                      {!course.teacherMatched && (
+                        <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[12px] font-medium text-emerald-800">
+                          шинэ багш
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    "Багш заагаагүй"
                   )}
-                >
-                  {course.teacherName
-                    ? course.teacherMatched
-                      ? course.teacherName
-                      : `${course.teacherName} — бүртгэлтэй багш олдсонгүй`
-                    : "Багш заагаагүй"}
                 </p>
               </li>
             ))}
@@ -148,19 +158,20 @@ export function TimetableImportForm({
         </section>
       )}
 
-      {preview && (preview.warnings.length > 0 || unmatched.length > 0) && (
+      {newTeachers.length > 0 && (
+        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700">
+          <strong>{newTeachers.length} шинэ багш</strong> бүртгэгдэнэ. Нэвтрэх
+          нууц үгийг нь хадгалсны дараа харуулна.
+        </p>
+      )}
+
+      {preview && preview.warnings.length > 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
           <p className="flex items-center gap-1.5 font-medium">
             <AlertIcon />
             Анхааруулга
           </p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            {unmatched.length > 0 && (
-              <li>
-                {unmatched.length} хичээлийн багш бүртгэлгүй. Хадгалсны дараа
-                «Засах»-аас багшийг нь сонгоно уу.
-              </li>
-            )}
             {preview.warnings.slice(0, 12).map((warning) => (
               <li key={warning}>{warning}</li>
             ))}
@@ -203,5 +214,59 @@ export function TimetableImportForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** Шинээр бүртгэгдсэн багш нарын нэвтрэх мэдээлэл — зөвхөн энэ удаа харагдана. */
+function CreatedTeachers({
+  teachers,
+  message,
+  onDone,
+}: {
+  teachers: { name: string; login: string; password: string }[];
+  message: string;
+  onDone: () => void;
+}) {
+  const download = () =>
+    downloadCsv(
+      [
+        csvRow(["Багш", "Нэвтрэх нэр", "Нууц үг"]),
+        ...teachers.map((t) => csvRow([t.name, t.login, t.password])),
+      ].join("\n"),
+      "shine-bagsh-nar.csv",
+    );
+  return (
+    <div className="space-y-4">
+      <p className="text-[15px] text-slate-700">{message}</p>
+      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+        Нууц үг <strong>зөвхөн одоо</strong> харагдана. CSV татаж аваад багш
+        нарт өгнө үү.
+      </div>
+      <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+        {teachers.map((teacher) => (
+          <li key={teacher.login} className="px-3 py-2 text-sm">
+            <p className="font-medium text-slate-800">{teacher.name}</p>
+            <p className="font-mono text-[13px] text-slate-600">
+              {teacher.login} · {teacher.password}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={download} className={secondaryClass}>
+          <span className="inline-flex items-center gap-2">
+            <DownloadIcon className="size-4" />
+            CSV татах
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className={cx(primaryButtonClass, "disabled:opacity-60")}
+        >
+          Дуусгах
+        </button>
+      </div>
+    </div>
   );
 }

@@ -5,6 +5,8 @@ import {
   normalizeCode,
   parseClassGroups,
   parseTimetable,
+  teacherKey,
+  teacherLoginBase,
   TimetableFormatError,
 } from "../app/_lib/timetable-import";
 
@@ -159,5 +161,18 @@ describe("Багш таних", () => {
     assert.equal(matchTeacher("Отгон", teachers), null);
     assert.equal(matchTeacher("Н.Мөнх", teachers), null);
     assert.equal(matchTeacher("", teachers), null);
+  });
+});
+
+describe("Шинэ багшийн нэвтрэх нэр", () => {
+  it("кирилл нэрийг латин болгоно", () => {
+    assert.equal(teacherLoginBase("Б.Батболд"), "b.batbold");
+    assert.equal(teacherLoginBase("Ц.Энхтуяа"), "ts.enkhtuyaa");
+    assert.equal(teacherLoginBase("Г.Өлзий-Орших"), "g.ulzii-orshikh");
+    assert.equal(teacherLoginBase("  "), "bagsh");
+  });
+  it("ижил багшийг нэг түлхүүрээр таньна", () => {
+    assert.equal(teacherKey("Б.Батболд"), teacherKey("б. батболд"));
+    assert.notEqual(teacherKey("Б.Батболд"), teacherKey("Д.Батболд"));
   });
 });

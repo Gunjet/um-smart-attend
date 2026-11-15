@@ -7,12 +7,6 @@ import * as z from "zod";
 import { detectInAppBrowser } from "../../_lib/in-app-browser";
 import { getDb, schema } from "../db";
 import { verifyPasswordOrDummy } from "./password";
-import {
-  clearLoginFailures,
-  isLoginLocked,
-  LOCKED_MESSAGE,
-  recordLoginFailure,
-} from "./rate-limit";
 import { createSession, deleteSession } from "./session";
 
 export type LoginState = {
@@ -66,10 +60,6 @@ async function authenticate({
   identifier,
   password,
 }: z.infer<typeof LoginSchema>): Promise<string | undefined> {
-  // Нууц үг таахаас хамгаалж, олон удаа буруу оролдвол түр түгжинэ.
-  const attemptKey = `${role}:${role === "student" ? identifier.toUpperCase() : identifier.toLowerCase()}`;
-  if (await isLoginLocked(attemptKey)) return LOCKED_MESSAGE;
-
   const db = getDb();
   const [user] = await db
     .select()
@@ -88,12 +78,7 @@ async function authenticate({
     .limit(1);
 
   const passwordOk = await verifyPasswordOrDummy(password, user?.passwordHash);
-  if (!user || !passwordOk) {
-    return (await recordLoginFailure(attemptKey))
-      ? LOCKED_MESSAGE
-      : INVALID_CREDENTIALS;
-  }
-  await clearLoginFailures(attemptKey);
+  if (!user || !passwordOk) return INVALID_CREDENTIALS;
 
   // Ирцийг Face ID-гаар баталгаажуулдаг тул апп доторх хөтөч (passkey
   // дэмждэггүй) -өөс оюутныг нэвтрүүлэхгүй.

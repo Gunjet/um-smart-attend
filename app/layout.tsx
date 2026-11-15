@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Ирц — Smart Attendance",
-  description: "Динамик QR кодод суурилсан ухаалаг ирцийн бүртгэл.",
+  title: "Сургуулийн туслах",
+  description: "Ирц, хичээлийн хуваарь, зарлалыг нэг дор — ШУТИС-ийн харьяа Өмнөговь аймаг дахь ТДС.",
 };
 
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;

@@ -75,7 +75,7 @@ export function LoginScreen() {
           <Logo priority className="mx-auto h-12 w-auto object-contain" />
 
           <h2 className="mt-8 text-center text-2xl font-bold sm:text-[28px] leading-tight tracking-tight text-emerald-700">
-            Ирц бүртгэлийн систем
+            Сургуулийн туслах
           </h2>
           <span
             className="mx-auto mt-3 block h-1 w-12 rounded-full bg-emerald-400"

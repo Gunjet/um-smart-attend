@@ -47,6 +47,13 @@ export type StudentCourse = {
   attended: number;
   absent: number;
   excused: number;
+  /** Пар бүрийн ирц, шинэ нь эхэндээ. */
+  history: {
+    /** "YYYY-MM-DD" (Улаанбаатарын цагаар). */
+    date: string;
+    period: number | null;
+    status: "present" | "absent" | "excused";
+  }[];
 };
 
 export type RosterEntry = {
@@ -113,4 +120,21 @@ export type TimetableCourse = {
   /** Ангиуд, жишээ нь ["МТ-1", "ЦИ-1"]. */
   classGroups: string[];
   slots: CourseSlot[];
+};
+
+/** Зөвлөх багшийн ангиуд ба тэдний бүх хичээлийн ирц. */
+export type AdvisorOverview = {
+  groups: {
+    group: string;
+    students: { id: string; name: string; code: string }[];
+  }[];
+  records: {
+    studentId: string;
+    status: "present" | "absent" | "excused";
+    courseCode: string;
+    courseTitle: string;
+    /** "YYYY-MM-DD" (Улаанбаатарын цагаар). */
+    date: string;
+    period: number | null;
+  }[];
 };

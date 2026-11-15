@@ -6,7 +6,9 @@ function cell(value: string | number) {
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-const row = (values: (string | number)[]) => values.map(cell).join(",");
+export const csvRow = (values: (string | number)[]) =>
+  values.map(cell).join(",");
+const row = csvRow;
 
 export function reportsToCsv(
   reports: CourseAttendanceReport[],

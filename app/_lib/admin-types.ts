@@ -11,6 +11,8 @@ export type AdminUser = {
   classGroup: string | null;
   /** Оюутны зөвлөлийн гишүүн. */
   isCouncil: boolean;
+  /** Багшийн зөвлөх ангиуд, жишээ нь ["МТ-1", "МТ-2"]. */
+  advisorGroups: string[];
   /** Оюутан Face ID / хурууны хээгээ бүртгүүлсэн эсэх. */
   passkeyRegistered: boolean;
   /** Ирцийн түүхтэй (устгавал түүх нь хамт устна). */
@@ -49,6 +51,8 @@ export type AdminActionState = {
   /** Хуваарийн Excel-ийг шалгасан үр дүн (хадгалахаас өмнө). */
   importPreview?: TimetableImportPreview;
   importErrors?: Partial<Record<"file" | "startDate" | "endDate", string>>;
+  /** Хуваарь оруулахад шинээр бүртгэгдсэн багш нар — нэг удаа харуулна. */
+  createdTeachers?: { name: string; login: string; password: string }[];
 } | null;
 
 export type TimetableImportPreview = {
@@ -64,5 +68,7 @@ export type TimetableImportPreview = {
     /** Ийм кодтой хичээл өмнө нь байсан (шинэчлэгдэнэ). */
     exists: boolean;
   }[];
+  /** Шинээр бүртгэгдэх багш нарын нэр. */
+  newTeachers: string[];
   warnings: string[];
 };

@@ -1,7 +1,8 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import ExcelJS from "exceljs";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
@@ -10,8 +11,12 @@ import { formatSlots } from "../../_lib/schedule";
 import {
   matchTeacher,
   parseTimetable,
+  TEACHER_LOGIN_DOMAIN,
+  teacherKey,
+  teacherLoginBase,
   TimetableFormatError,
 } from "../../_lib/timetable-import";
+import { hashPassword } from "../auth/password";
 import { getCurrentUser } from "../auth/dal";
 import { syncCourseGroups } from "../courses/enrollment-sync";
 import { getDb, schema } from "../db";
@@ -22,6 +27,14 @@ const MAX_FILE_BYTES = 3 * 1024 * 1024;
 const MAX_COURSES = 300;
 
 const dateSchema = z.iso.date({ error: "Огноогоо сонгоно уу." });
+
+function generatePassword(length = 8) {
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from(
+    { length },
+    () => alphabet[randomInt(alphabet.length)],
+  ).join("");
+}
 
 /** Ажлын хуудас бүрийг мөр × багана текст болгоно (нэгтгэсэн нүдийг дэлгэнэ). */
 async function readWorkbook(buffer: ArrayBuffer) {
@@ -111,7 +124,7 @@ export async function importTimetable(
   if (!parsed.courses.length) {
     return {
       importErrors: { file: "Файлаас хичээл олдсонгүй." },
-      importPreview: { courses: [], warnings: parsed.warnings },
+      importPreview: { courses: [], newTeachers: [], warnings: parsed.warnings },
     };
   }
   if (parsed.courses.length > MAX_COURSES) {
@@ -145,6 +158,15 @@ export async function importTimetable(
       teacherId: matchTeacher(course.teacherName, teachers),
       existing: existingByCode.get(course.code) ?? null,
     }));
+    // Бүртгэлгүй багш нар — нэрээр нь давхардлыг арилгаж шинээр бүртгэнэ.
+    const newTeacherNames = new Map<string, string>();
+    for (const item of items) {
+      if (item.teacherId || !item.teacherName.trim()) continue;
+      const key = teacherKey(item.teacherName);
+      if (key && !newTeacherNames.has(key)) {
+        newTeacherNames.set(key, item.teacherName.trim());
+      }
+    }
 
     if (!apply || hasDateErrors) {
       return {
@@ -159,13 +181,67 @@ export async function importTimetable(
             teacherMatched: item.teacherId !== null,
             exists: item.existing !== null,
           })),
+          newTeachers: [...newTeacherNames.values()],
           warnings: parsed.warnings,
         },
       };
     }
 
     const dates = { startDate: startDate.data!, endDate: endDate.data! };
+
+    // Шинэ багш нарын нэвтрэх нэр (давхцахгүй), нууц үгийг урьдчилан бэлтгэнэ.
+    const takenEmails = new Set(
+      (
+        await db
+          .select({ email: users.email })
+          .from(users)
+          .where(sql`${users.email} like ${"%@" + TEACHER_LOGIN_DOMAIN}`)
+      ).map((row) => row.email),
+    );
+    const createdTeachers: {
+      key: string;
+      name: string;
+      login: string;
+      password: string;
+      hash: string;
+    }[] = [];
+    for (const [key, name] of newTeacherNames) {
+      const base = teacherLoginBase(name);
+      let login = `${base}@${TEACHER_LOGIN_DOMAIN}`;
+      for (let n = 2; takenEmails.has(login); n++) {
+        login = `${base}${n}@${TEACHER_LOGIN_DOMAIN}`;
+      }
+      takenEmails.add(login);
+      const password = generatePassword();
+      createdTeachers.push({
+        key,
+        name,
+        login,
+        password,
+        hash: await hashPassword(password),
+      });
+    }
+
     await db.transaction(async (tx) => {
+      const newTeacherIds = new Map<string, string>();
+      for (const teacher of createdTeachers) {
+        const [row] = await tx
+          .insert(users)
+          .values({
+            role: "teacher",
+            fullName: teacher.name,
+            email: teacher.login,
+            passwordHash: teacher.hash,
+          })
+          .returning({ id: users.id });
+        newTeacherIds.set(teacher.key, row.id);
+      }
+      for (const item of items) {
+        if (!item.teacherId && item.teacherName.trim()) {
+          item.teacherId =
+            newTeacherIds.get(teacherKey(item.teacherName)) ?? null;
+        }
+      }
       for (const item of items) {
         const values = {
           title: item.title,
@@ -203,7 +279,16 @@ export async function importTimetable(
     const updated = items.length - added;
     return {
       ok: true,
-      message: `Хуваарь шинэчлэгдлээ: ${added} шинэ, ${updated} шинэчилсэн хичээл.`,
+      message:
+        `Хуваарь шинэчлэгдлээ: ${added} шинэ, ${updated} шинэчилсэн хичээл.` +
+        (createdTeachers.length
+          ? ` ${createdTeachers.length} багш шинээр бүртгэгдлээ.`
+          : ""),
+      createdTeachers: createdTeachers.map(({ name, login, password }) => ({
+        name,
+        login,
+        password,
+      })),
     };
   } catch (error) {
     console.error("importTimetable failed", error);

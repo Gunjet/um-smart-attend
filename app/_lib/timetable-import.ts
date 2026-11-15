@@ -398,3 +398,66 @@ export function matchTeacher(
   });
   return candidates.length === 1 ? candidates[0].id : null;
 }
+
+/* --------------------------- Шинэ багш бүртгэх --------------------------- */
+
+const TRANSLIT: Record<string, string> = {
+  а: "a",
+  б: "b",
+  в: "v",
+  г: "g",
+  д: "d",
+  е: "e",
+  ё: "yo",
+  ж: "j",
+  з: "z",
+  и: "i",
+  й: "i",
+  к: "k",
+  л: "l",
+  м: "m",
+  н: "n",
+  о: "o",
+  ө: "u",
+  п: "p",
+  р: "r",
+  с: "s",
+  т: "t",
+  у: "u",
+  ү: "u",
+  ф: "f",
+  х: "kh",
+  ц: "ts",
+  ч: "ch",
+  ш: "sh",
+  щ: "sh",
+  ъ: "",
+  ы: "y",
+  ь: "i",
+  э: "e",
+  ю: "yu",
+  я: "ya",
+};
+
+/** Хуваарийн багшийн нэрийг давхардлыг илрүүлэх түлхүүр болгоно. */
+export const teacherKey = (name: string) => nameTokens(name).join(" ");
+
+/**
+ * Багшийн нэвтрэх нэрийг нэрээс нь үүсгэнэ: "Б.Батболд" → "b.batbold".
+ * Хоосон гарвал "bagsh" буцаана.
+ */
+export function teacherLoginBase(name: string) {
+  const local = nameTokens(name)
+    .map((token) =>
+      [...token]
+        .map((char) => TRANSLIT[char] ?? char)
+        .join("")
+        .replace(/[^a-z0-9-]/g, ""),
+    )
+    .filter(Boolean)
+    .join(".");
+  return local || "bagsh";
+}
+
+/** Шинээр бүртгэх багшийн и-мэйл (нэвтрэх нэр). */
+export const TEACHER_LOGIN_DOMAIN = "bagsh.umtds";

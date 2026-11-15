@@ -1,12 +1,12 @@
 "use server";
 
 import { randomInt } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
 import type { AdminActionState } from "../../_lib/admin-types";
-import { CLASS_GROUPS } from "../../_lib/programs";
+import { CLASS_GROUPS, sortClassGroups } from "../../_lib/programs";
 import { getCurrentUser } from "../auth/dal";
 import { hashPassword } from "../auth/password";
 import { syncStudentGroup } from "../courses/enrollment-sync";
@@ -71,6 +71,43 @@ function isUniqueViolation(error: unknown) {
   );
 }
 
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+/** Багшийн зөвлөх ангиуд (зөвхөн жинхэнэ анги, давхардалгүй). */
+function readAdvisorGroups(formData: FormData) {
+  const wanted = new Set(formData.getAll("advisorGroups").map(String));
+  return sortClassGroups(CLASS_GROUPS.filter((group) => wanted.has(group)));
+}
+
+/**
+ * Багшийн зөвлөх ангиудыг сонгосноор нь тохируулна. Сонгосон анги өөр
+ * багштай байсан бол энэ багш руу шилжинэ (анги бүрт нэг зөвлөх).
+ */
+async function syncAdvisorGroups(tx: Tx, teacherId: string, groups: string[]) {
+  const { classAdvisors } = schema;
+  await tx
+    .delete(classAdvisors)
+    .where(
+      groups.length
+        ? and(
+            eq(classAdvisors.teacherId, teacherId),
+            notInArray(classAdvisors.classGroup, groups),
+          )
+        : eq(classAdvisors.teacherId, teacherId),
+    );
+  if (groups.length) {
+    await tx
+      .insert(classAdvisors)
+      .values(groups.map((classGroup) => ({ classGroup, teacherId })))
+      .onConflictDoUpdate({
+        target: classAdvisors.classGroup,
+        set: { teacherId, assignedAt: new Date() },
+        // Аль хэдийн энэ багшийнх бол огноог шинэчлэхгүй.
+        setWhere: sql`${classAdvisors.teacherId} <> ${teacherId}`,
+      });
+  }
+}
+
 const field = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "");
 
@@ -133,6 +170,9 @@ export async function createUser(
       // Ангийн хичээлүүдэд автоматаар бүртгэнэ.
       if (role === "student") {
         await syncStudentGroup(tx, created.id, null, classGroup);
+      }
+      if (role === "teacher") {
+        await syncAdvisorGroups(tx, created.id, readAdvisorGroups(formData));
       }
     });
   } catch (error) {
@@ -214,6 +254,9 @@ export async function updateUser(
       // Анги солигдвол хичээлийн бүртгэл дагаж өөрчлөгдөнө.
       if (user.role === "student") {
         await syncStudentGroup(tx, id, user.classGroup, classGroup.data);
+      }
+      if (user.role === "teacher") {
+        await syncAdvisorGroups(tx, id, readAdvisorGroups(formData));
       }
     });
   } catch (error) {

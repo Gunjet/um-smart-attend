@@ -1,5 +1,7 @@
 "use client";
 
+import { formatClassGroups } from "../../_lib/programs";
+
 import { useState } from "react";
 import type { AdminUser } from "../../_lib/admin-types";
 import type { Notify, UserRole } from "../../_lib/types";
@@ -196,6 +198,12 @@ export function AdminPanel({
                     {user.isCouncil && (
                       <span className="font-sans text-sky-800"> · Зөвлөл</span>
                     )}
+                    {user.advisorGroups.length > 0 && (
+                      <span className="font-sans text-slate-700">
+                        {" "}
+                        · Зөвлөх: {formatClassGroups(user.advisorGroups)}
+                      </span>
+                    )}
                   </p>
                 </div>
                 <RolePill role={user.role} />
@@ -303,7 +311,12 @@ export function AdminPanel({
                       {user.studentCode ?? user.email}
                     </td>
                     <td className="border-b border-slate-100 px-3 py-3 text-sm whitespace-nowrap">
-                      {user.role !== "student" ? (
+                      {user.role === "teacher" &&
+                      user.advisorGroups.length > 0 ? (
+                        <span className="text-slate-700">
+                          Зөвлөх: {formatClassGroups(user.advisorGroups)}
+                        </span>
+                      ) : user.role !== "student" ? (
                         <span className="text-slate-300">—</span>
                       ) : (
                         <>

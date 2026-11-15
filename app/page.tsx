@@ -11,6 +11,7 @@ import {
   getTeacherLeaveRequests,
   getUlaanbaatarToday,
 } from "./_server/leave/queries";
+import { getAdvisorOverview } from "./_server/courses/advisor";
 import { getPosts } from "./_server/posts/queries";
 import { getCampusSites } from "./_server/settings/campus";
 import {
@@ -58,12 +59,15 @@ async function AuthGate() {
   await closeStaleSessions();
 
   if (user.role === "teacher") {
-    const [courses, records, leaveRequests, posts] = await Promise.all([
-      getTeacherCourses(user.id),
-      getTeacherReportRecords(user.id),
-      getTeacherLeaveRequests(user.id),
-      getPosts(user),
-    ]);
+    const [courses, records, leaveRequests, posts, advisor] = await Promise.all(
+      [
+        getTeacherCourses(user.id),
+        getTeacherReportRecords(user.id),
+        getTeacherLeaveRequests(user.id),
+        getPosts(user),
+        getAdvisorOverview(user.id),
+      ],
+    );
     return (
       <TeacherApp
         user={user}
@@ -71,6 +75,7 @@ async function AuthGate() {
         records={records}
         leaveRequests={leaveRequests}
         posts={posts}
+        advisor={advisor}
       />
     );
   }

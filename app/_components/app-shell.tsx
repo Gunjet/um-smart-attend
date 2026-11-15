@@ -59,7 +59,7 @@ export function AppShell<T extends string>({
           <Logo priority className="h-9 w-auto max-w-full object-contain" />
         </a>
         <p className="mb-3 px-2 text-[13px] font-bold tracking-widest text-slate-400">
-          СУРГАЛТЫН СИСТЕМ
+          СУРГУУЛИЙН ТУСЛАХ
         </p>
         <nav className="space-y-1" aria-label="Үндсэн цэс">
           {navItems.map((item) => (

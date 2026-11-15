@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useNotice } from "../_hooks/use-notice";
 import type {
+  AdvisorOverview,
   StudentCourse,
   TeacherCourse,
   TimetableCourse,
@@ -20,16 +21,18 @@ import {
   DashboardIcon,
   MegaphoneIcon,
   ReportIcon,
+  UsersIcon,
 } from "./icons";
 import { PostsPage } from "./posts/posts-page";
 import { LeavePage } from "./student/leave-page";
 import { Timetable } from "./student/timetable";
 import { StudentHome } from "./student/student-home";
+import { AdvisorView } from "./teacher/advisor-view";
 import { TeacherDashboard } from "./teacher/teacher-dashboard";
 import { LeaveReview } from "./teacher/leave-review";
 import { TeacherReport } from "./teacher/teacher-report";
 
-type TeacherView = "dashboard" | "report" | "leave" | "posts";
+type TeacherView = "dashboard" | "report" | "advisor" | "leave" | "posts";
 
 const TEACHER_NAV: NavItem<TeacherView>[] = [
   {
@@ -95,12 +98,15 @@ export function TeacherApp({
   records,
   leaveRequests,
   posts,
+  advisor,
 }: {
   user: SessionUser;
   courses: TeacherCourse[];
   records: AttendanceRecord[];
   leaveRequests: LeaveRequestItem[];
   posts: PostItem[];
+  /** Зөвлөх багш бол ангиудынх нь ирц, үгүй бол null. */
+  advisor: AdvisorOverview | null;
 }) {
   const { notify, shellProps } = useShell(user, "Багшийн эрх");
   const [view, setView] = useState<TeacherView>("dashboard");
@@ -110,6 +116,16 @@ export function TeacherApp({
   // Хүлээгдэж буй хүсэлтийн тоог цэсэнд харуулна.
   const nav: NavItem<TeacherView>[] = [
     ...TEACHER_NAV,
+    ...(advisor
+      ? [
+          {
+            id: "advisor" as const,
+            label: "Миний анги",
+            shortLabel: "Анги",
+            icon: <UsersIcon />,
+          },
+        ]
+      : []),
     {
       id: "leave",
       label: pendingLeave
@@ -140,6 +156,8 @@ export function TeacherApp({
           onBack={() => setView("dashboard")}
           notify={notify}
         />
+      ) : view === "advisor" && advisor ? (
+        <AdvisorView overview={advisor} />
       ) : view === "leave" ? (
         <LeaveReview requests={leaveRequests} notify={notify} />
       ) : view === "posts" ? (

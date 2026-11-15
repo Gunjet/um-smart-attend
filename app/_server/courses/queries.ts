@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type {
   AdminCourse,
@@ -315,11 +315,30 @@ export async function getStudentCourses(
     .where(eq(enrollments.studentId, studentId))
     .orderBy(asc(courses.title));
 
+  // Пар бүрийн ирцийн түүх (хичээл тус бүрээр).
+  const history = await getDb()
+    .select({
+      courseId: attendanceSessions.courseId,
+      status: attendanceRecords.status,
+      period: attendanceSessions.period,
+      date: sql<string>`to_char(${attendanceSessions.openedAt} at time zone 'Asia/Ulaanbaatar', 'YYYY-MM-DD')`,
+    })
+    .from(attendanceRecords)
+    .innerJoin(
+      attendanceSessions,
+      eq(attendanceSessions.id, attendanceRecords.sessionId),
+    )
+    .where(eq(attendanceRecords.studentId, studentId))
+    .orderBy(desc(attendanceSessions.openedAt));
+
   return rows.map(({ startDate, endDate, slots, ...row }) => ({
     ...row,
     checkedIn: Boolean(row.checkedIn),
     time: formatSlots(slots),
     schedule: formatDateRange(startDate, endDate),
+    history: history
+      .filter((item) => item.courseId === row.id)
+      .map(({ date, period, status }) => ({ date, period, status })),
   }));
 }
 

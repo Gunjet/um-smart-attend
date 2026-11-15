@@ -141,6 +141,13 @@
       "when": 1794405379144,
       "tag": "0019_post_audience",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794738975336,
+      "tag": "0020_class_advisors",
+      "breakpoints": true
     }
   ]
 }

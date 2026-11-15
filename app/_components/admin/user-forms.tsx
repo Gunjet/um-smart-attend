@@ -19,6 +19,7 @@ import {
   updateUser,
 } from "../../_server/admin/actions";
 import { CopyIcon } from "../icons";
+import { ClassGroupPicker } from "./class-group-picker";
 import { cx, primaryButtonClass } from "../ui";
 
 export type Action = (
@@ -52,7 +53,13 @@ export function useAdminAction(
   const [state, dispatch, pending] = useActionState<AdminActionState, FormData>(
     async (previous, formData) => {
       const result = await action(previous, formData);
-      if (result?.ok && !result.generatedPassword) onDone(result.message ?? "");
+      // Шинэ нууц үг харуулах шаардлагатай бол цонхыг хаахгүй.
+      if (
+        result?.ok &&
+        !result.generatedPassword &&
+        !result.createdTeachers?.length
+      )
+        onDone(result.message ?? "");
       return result;
     },
     null,
@@ -300,6 +307,15 @@ export function UserForm({
             defaultValue={user?.classGroup ?? ""}
           />
         </Field>
+      )}
+
+      {role === "teacher" && (
+        <ClassGroupPicker
+          name="advisorGroups"
+          label="Зөвлөх багш болох ангиуд"
+          initial={user?.advisorGroups ?? []}
+          hint=""
+        />
       )}
 
       {isStudent && (

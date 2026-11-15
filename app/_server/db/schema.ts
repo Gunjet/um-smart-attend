@@ -67,6 +67,25 @@ export const sessions = pgTable(
   (table) => [index("sessions_user_id_idx").on(table.userId)],
 );
 
+/**
+ * Ангийн зөвлөх багш: анги бүрт нэг зөвлөх, нэг багш олон ангийн зөвлөх
+ * байж болно. Зөвлөх багш ангийнхаа бүх оюутны бүх хичээлийн ирцийг харна.
+ */
+export const classAdvisors = pgTable(
+  "class_advisors",
+  {
+    /** "МТ-1" … "ГТИ-4" */
+    classGroup: text("class_group").primaryKey(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("class_advisors_teacher_idx").on(table.teacherId)],
+);
+
 /* ------------------------------- Хичээл ------------------------------- */
 
 export const courses = pgTable(
