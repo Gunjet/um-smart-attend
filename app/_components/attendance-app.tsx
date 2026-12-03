@@ -32,7 +32,13 @@ import { TeacherDashboard } from "./teacher/teacher-dashboard";
 import { LeaveReview } from "./teacher/leave-review";
 import { TeacherReport } from "./teacher/teacher-report";
 
-type TeacherView = "dashboard" | "report" | "advisor" | "leave" | "posts";
+type TeacherView =
+  | "dashboard"
+  | "timetable"
+  | "report"
+  | "advisor"
+  | "leave"
+  | "posts";
 
 const TEACHER_NAV: NavItem<TeacherView>[] = [
   {
@@ -40,6 +46,12 @@ const TEACHER_NAV: NavItem<TeacherView>[] = [
     label: "Хяналтын самбар",
     shortLabel: "Самбар",
     icon: <DashboardIcon />,
+  },
+  {
+    id: "timetable",
+    label: "Миний хуваарь",
+    shortLabel: "Хуваарь",
+    icon: <ClockIcon className="size-[18px]" />,
   },
   {
     id: "report",
@@ -99,6 +111,7 @@ export function TeacherApp({
   leaveRequests,
   posts,
   advisor,
+  timetable,
 }: {
   user: SessionUser;
   courses: TeacherCourse[];
@@ -107,6 +120,8 @@ export function TeacherApp({
   posts: PostItem[];
   /** Зөвлөх багш бол ангиудынх нь ирц, үгүй бол null. */
   advisor: AdvisorOverview | null;
+  /** Багшийн өөрийн заадаг хичээлүүдийн хуваарь. */
+  timetable: TimetableCourse[];
 }) {
   const { notify, shellProps } = useShell(user, "Багшийн эрх");
   const [view, setView] = useState<TeacherView>("dashboard");
@@ -156,6 +171,8 @@ export function TeacherApp({
           onBack={() => setView("dashboard")}
           notify={notify}
         />
+      ) : view === "timetable" ? (
+        <Timetable courses={timetable} defaultGroup={null} own />
       ) : view === "advisor" && advisor ? (
         <AdvisorView overview={advisor} />
       ) : view === "leave" ? (

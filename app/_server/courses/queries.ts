@@ -388,7 +388,10 @@ export async function getStudentToday(
  * Хичээлийн хуваарь: одоогийн улиралд (дуусах огноо өнгөрөөгүй) орж буй
  * бүх хичээл. Оюутан хөтөлбөр, курсээр шүүж харна.
  */
-export async function getTimetable(): Promise<TimetableCourse[]> {
+/** Идэвхтэй хичээлүүдийн хуваарь. `teacherId` өгвөл зөвхөн тухайн багшийнх. */
+export async function getTimetable(
+  teacherId?: string,
+): Promise<TimetableCourse[]> {
   const teacher = alias(users, "teacher");
   const rows = await getDb()
     .select({
@@ -402,7 +405,10 @@ export async function getTimetable(): Promise<TimetableCourse[]> {
     .from(courses)
     .leftJoin(teacher, eq(teacher.id, courses.teacherId))
     .where(
-      sql`${courses.endDate} >= (now() at time zone 'Asia/Ulaanbaatar')::date`,
+      and(
+        sql`${courses.endDate} >= (now() at time zone 'Asia/Ulaanbaatar')::date`,
+        teacherId ? eq(courses.teacherId, teacherId) : undefined,
+      ),
     )
     .orderBy(asc(courses.title));
   return rows.map((row) => ({ ...row, slots: sortSlots(row.slots) }));

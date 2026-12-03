@@ -16,11 +16,14 @@ import { cx } from "../ui";
 
 type Cell = TimetableCourse[];
 
-/** Сонгосон ангийн хуваарийг [гариг][пар] → хичээлүүд болгоно. */
-function buildGrid(courses: TimetableCourse[], group: string) {
+/**
+ * Хуваарийг [гариг][пар] → хичээлүүд болгоно. `group` өгвөл зөвхөн тухайн
+ * ангийнх, null бол бүх хичээл (багшийн өөрийн хуваарь).
+ */
+function buildGrid(courses: TimetableCourse[], group: string | null) {
   const grid = new Map<string, Cell>();
   for (const course of courses) {
-    if (!course.classGroups.includes(group)) continue;
+    if (group && !course.classGroups.includes(group)) continue;
     for (const slot of course.slots) {
       for (const period of slotPeriods(slot)) {
         const key = `${slot.day}|${period.number}`;
@@ -39,14 +42,18 @@ const isoDay = (date: Date) => ((date.getDay() + 6) % 7) + 1;
 /**
  * Хичээлийн хуваарь: хөтөлбөр, курсээр шүүж харна. Анхдагчаар оюутны өөрийн
  * анги сонгогдоно. Өнөөдрийн гариг, одоогийн парыг тодруулна.
+ * `own` үед (багш) шүүлтүүргүй, өөрийн бүх хичээлийг анги бүлэгтэй нь харуулна.
  */
 export function Timetable({
   courses,
   defaultGroup,
+  own = false,
 }: {
   courses: TimetableCourse[];
   /** Оюутны анги, жишээ нь "МТ-1". */
   defaultGroup: string | null;
+  /** Багшийн өөрийн хуваарь. */
+  own?: boolean;
 }) {
   const [defaultProgram, defaultYear] = (defaultGroup ?? "МТ-1").split("-");
   const [program, setProgram] = useState(defaultProgram);
@@ -58,7 +65,7 @@ export function Timetable({
   const nowMinutes = now ? minutesOfDay(now) : -1;
   const [pickedDay, setPickedDay] = useState<number | null>(null);
 
-  const grid = buildGrid(courses, group);
+  const grid = buildGrid(courses, own ? null : group);
   // Амралтын өдөр хичээлтэй бол л харуулна.
   const days = WEEKDAY_OPTIONS.filter(
     (day) =>
@@ -72,10 +79,12 @@ export function Timetable({
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 md:ml-60 md:pt-8">
       <h1 className="mb-4 mt-2 text-2xl font-semibold tracking-tight">
-        Хичээлийн хуваарь
+        {own ? "Миний хуваарь" : "Хичээлийн хуваарь"}
       </h1>
 
-      <div className="mb-5 flex flex-wrap items-end gap-2.5">
+      <div
+        className={cx("mb-5 flex flex-wrap items-end gap-2.5", own && "hidden")}
+      >
         <FilterSelect
           label="Хөтөлбөр"
           value={program}
@@ -100,7 +109,9 @@ export function Timetable({
 
       {isEmpty ? (
         <p className="rounded-2xl border border-dashed border-slate-300 bg-surface p-10 text-center text-[15px] text-slate-500">
-          {group} ангийн хуваарь алга.
+          {own
+            ? "Танд одоогоор хуваарьт хичээл алга."
+            : `${group} ангийн хуваарь алга.`}
         </p>
       ) : (
         <>
@@ -138,6 +149,7 @@ export function Timetable({
               day={mobileDay}
               isToday={mobileDay === today}
               nowMinutes={nowMinutes}
+              own={own}
             />
           </div>
 
@@ -203,6 +215,7 @@ export function Timetable({
                                   key={course.id}
                                   course={course}
                                   current={current}
+                                  own={own}
                                 />
                               ))}
                             </div>
@@ -258,13 +271,20 @@ function FilterSelect({
   );
 }
 
+/** Багшид багшийн нэрийн оронд анги бүлгийг харуулна. */
+const courseDetail = (course: TimetableCourse, own: boolean) =>
+  own ? course.classGroups.join(", ") : course.teacherName;
+
 function CourseBlock({
   course,
   current,
+  own,
 }: {
   course: TimetableCourse;
   current: boolean;
+  own: boolean;
 }) {
+  const detail = courseDetail(course, own);
   return (
     <div
       className={cx(
@@ -278,10 +298,8 @@ function CourseBlock({
       <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-slate-800">
         {course.title}
       </p>
-      {course.teacherName && (
-        <p className="mt-0.5 truncate text-[12px] text-slate-500">
-          {course.teacherName}
-        </p>
+      {detail && (
+        <p className="mt-0.5 truncate text-[12px] text-slate-500">{detail}</p>
       )}
     </div>
   );
@@ -292,11 +310,13 @@ function DayList({
   day,
   isToday,
   nowMinutes,
+  own,
 }: {
   grid: Map<string, Cell>;
   day: number;
   isToday: boolean;
   nowMinutes: number;
+  own: boolean;
 }) {
   const periods = PERIODS.filter((period) =>
     grid.has(`${day}|${period.number}`),
@@ -336,7 +356,7 @@ function DayList({
                 <div key={course.id} className="min-w-0">
                   <p className="font-medium text-slate-800">{course.title}</p>
                   <p className="truncate text-sm text-slate-500">
-                    {[course.teacherName, course.code]
+                    {[courseDetail(course, own), course.code]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>

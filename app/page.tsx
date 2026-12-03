@@ -59,15 +59,15 @@ async function AuthGate() {
   await closeStaleSessions();
 
   if (user.role === "teacher") {
-    const [courses, records, leaveRequests, posts, advisor] = await Promise.all(
-      [
+    const [courses, records, leaveRequests, posts, advisor, timetable] =
+      await Promise.all([
         getTeacherCourses(user.id),
         getTeacherReportRecords(user.id),
         getTeacherLeaveRequests(user.id),
         getPosts(user),
         getAdvisorOverview(user.id),
-      ],
-    );
+        getTimetable(user.id),
+      ]);
     return (
       <TeacherApp
         user={user}
@@ -76,6 +76,7 @@ async function AuthGate() {
         leaveRequests={leaveRequests}
         posts={posts}
         advisor={advisor}
+        timetable={timetable}
       />
     );
   }
