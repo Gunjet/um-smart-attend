@@ -10,6 +10,12 @@ function createDb(url: string) {
     // Serverless орчинд холболтыг цөөн байлгана (Neon-ий pooled URL-тэй тохирно).
     max: Number(process.env.DATABASE_POOL_MAX ?? 5),
     prepare: false,
+    // Neon идэвхгүй үед compute-ээ унтрааж, сул холболтыг тасалдаг. Тасарсан
+    // холболтоор асуулга явуулж "Failed query" өгөхгүйн тулд сул холболтыг
+    // өөрсдөө эрт хаана.
+    idle_timeout: 20,
+    max_lifetime: 60 * 30,
+    connect_timeout: 15,
   });
   return drizzle({ client, schema });
 }
